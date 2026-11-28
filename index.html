@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Pon — juego de ping pong</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { touch-action: none; overscroll-behavior: none; }
+  body {
+    background: #0c0f0d;
+    color: #e8e6df;
+    font-family: Georgia, 'Times New Roman', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  h1 {
+    font-size: 1.1rem;
+    font-weight: normal;
+    letter-spacing: 0.45em;
+    text-transform: uppercase;
+    color: #c9a227;
+    margin-bottom: 0.9rem;
+  }
+  #marcador {
+    display: flex;
+    gap: 2.5rem;
+    align-items: baseline;
+    margin-bottom: 0.7rem;
+    font-family: 'Courier New', monospace;
+  }
+  #marcador .num { font-size: 2.6rem; font-weight: bold; line-height: 1; }
+  #marcador .etiqueta { font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.65; text-align: center; margin-top: 0.25rem; }
+  #marcador .lado { display: flex; flex-direction: column; align-items: center; }
+  #lienzo {
+    background: #10140f;
+    border: 2px solid #2c332a;
+    border-radius: 6px;
+    width: min(94vw, 800px);
+    height: auto;
+    display: block;
+  }
+  #mensaje {
+    min-height: 1.6em;
+    margin-top: 0.8rem;
+    font-size: 1.05rem;
+    font-style: italic;
+    color: #c9a227;
+    text-align: center;
+  }
+  #ayuda {
+    margin-top: 0.35rem;
+    font-size: 0.85rem;
+    opacity: 0.6;
+    text-align: center;
+    max-width: 46ch;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<h1>Pon</h1>
+<div id="marcador">
+  <div class="lado"><span class="num" id="puntosJugador">0</span><span class="etiqueta">Tú</span></div>
+  <div class="lado"><span class="num" id="puntosRival">0</span><span class="etiqueta">Rival</span></div>
+</div>
+<canvas id="lienzo" width="800" height="500"></canvas>
+<p id="mensaje">Toca la cancha o pulsa espacio para sacar.</p>
+<p id="ayuda">Mueve tu paleta con el dedo, el ratón o las flechas ↑ ↓. Gana quien llegue primero a 7 puntos.</p>
+
+<script>
+'use strict';
+var lienzo = document.getElementById('lienzo');
+var ctx = lienzo.getContext('2d');
+var W = lienzo.width, H = lienzo.height;
+
+var META = 7;
+var ANCHO_PALETA = 12, ALTO_PALETA = 84;
+var jugador = { x: 18, y: H / 2 - ALTO_PALETA / 2, puntos: 0 };
+var rival   = { x: W - 18 - ANCHO_PALETA, y: H / 2 - ALTO_PALETA / 2, puntos: 0 };
+var pelota = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 9 };
+var enJuego = false;
+var terminado = false;
+var direccionSaque = 1;
+
+var elJugador = document.getElementById('puntosJugador');
+var elRival = document.getElementById('puntosRival');
+var elMensaje = document.getElementById('mensaje');
+
+function centrarPaletas() {
+  jugador.y = H / 2 - ALTO_PALETA / 2;
+  rival.y = H / 2 - ALTO_PALETA / 2;
+}
+
+function prepararSaque() {
+  pelota.x = W / 2; pelota.y = H / 2;
+  pelota.vx = 0; pelota.vy = 0;
+  enJuego = false;
+}
+
+function sacar() {
+  if (terminado) { reiniciarPartido(); return; }
+  if (enJuego) { return; }
+  var angulo = (Math.random() * 0.6 - 0.3);
+  var velocidad = 6.2;
+  pelota.vx = Math.cos(angulo) * velocidad * direccionSaque;
+  pelota.vy = Math.sin(angulo) * velocidad;
+  enJuego = true;
+  elMensaje.textContent = '';
+}
+
+function reiniciarPartido() {
+  jugador.puntos = 0; rival.puntos = 0;
+  elJugador.textContent = '0'; elRival.textContent = '0';
+  terminado = false;
+  direccionSaque = 1;
+  centrarPaletas();
+  prepararSaque();
+  elMensaje.textContent = 'Toca la cancha o pulsa espacio para sacar.';
+}
+
+function golpear(paleta) {
+  var relativo = (pelota.y - (paleta.y + ALTO_PALETA / 2)) / (ALTO_PALETA / 2);
+  var velocidad = Math.min(Math.abs(pelota.vx) * 1.045, 13.5);
+  var angulo = relativo * 0.85;
+  pelota.vx = (pelota.vx < 0 ? 1 : -1) * Math.cos(angulo) * velocidad;
+  pelota.vy = Math.sin(angulo) * velocidad;
+  pelota.x = pelota.vx > 0 ? paleta.x + ANCHO_PALETA + pelota.r + 0.5 : paleta.x - pelota.r - 0.5;
+}
+
+function punto(paraJugador) {
+  if (paraJugador) { jugador.puntos++; elJugador.textContent = jugador.puntos; }
+  else { rival.puntos++; elRival.textContent = rival.puntos; }
+  direccionSaque = paraJugador ? -1 : 1;
+  if (jugador.puntos >= META || rival.puntos >= META) {
+    terminado = true;
+    enJuego = false;
+    elMensaje.textContent = jugador.puntos >= META
+      ? '¡Ganaste el partido! Toca la cancha para jugar otra vez.'
+      : 'El rival se lleva el partido. Toca la cancha para la revancha.';
+    prepararSaque();
+    return;
+  }
+  elMensaje.textContent = paraJugador ? '¡Punto tuyo! Saca el rival.' : 'Punto del rival. Sacas tú.';
+  prepararSaque();
+}
+
+function actualizar() {
+  // Rival: sigue la pelota con velocidad limitada; si la pelota se aleja, vuelve al centro.
+  var centroRival = rival.y + ALTO_PALETA / 2;
+  var objetivo = enJuego && pelota.vx > 0 ? pelota.y : H / 2;
+  var dif = objetivo - centroRival;
+  var pasoMax = 4.4;
+  if (Math.abs(dif) > 6) {
+    rival.y += Math.max(-pasoMax, Math.min(pasoMax, dif * 0.14));
+  }
+  rival.y = Math.max(0, Math.min(H - ALTO_PALETA, rival.y));
+
+  if (!enJuego) { return; }
+  pelota.x += pelota.vx;
+  pelota.y += pelota.vy;
+
+  if (pelota.y - pelota.r < 0) { pelota.y = pelota.r; pelota.vy = Math.abs(pelota.vy); }
+  if (pelota.y + pelota.r > H) { pelota.y = H - pelota.r; pelota.vy = -Math.abs(pelota.vy); }
+
+  if (pelota.vx < 0 && pelota.x - pelota.r <= jugador.x + ANCHO_PALETA && pelota.x - pelota.r >= jugador.x - 6
+      && pelota.y >= jugador.y - pelota.r && pelota.y <= jugador.y + ALTO_PALETA + pelota.r) {
+    golpear(jugador);
+  }
+  if (pelota.vx > 0 && pelota.x + pelota.r >= rival.x && pelota.x + pelota.r <= rival.x + ANCHO_PALETA + 6
+      && pelota.y >= rival.y - pelota.r && pelota.y <= rival.y + ALTO_PALETA + pelota.r) {
+    golpear(rival);
+  }
+
+  if (pelota.x < -pelota.r) { punto(false); }
+  else if (pelota.x > W + pelota.r) { punto(true); }
+}
+
+function dibujar() {
+  ctx.clearRect(0, 0, W, H);
+  // Red central
+  ctx.fillStyle = 'rgba(232,230,223,0.28)';
+  for (var y = 10; y < H; y += 26) { ctx.fillRect(W / 2 - 2, y, 4, 15); }
+  // Paletas y pelota
+  ctx.fillStyle = '#e8e6df';
+  ctx.fillRect(jugador.x, jugador.y, ANCHO_PALETA, ALTO_PALETA);
+  ctx.fillRect(rival.x, rival.y, ANCHO_PALETA, ALTO_PALETA);
+  ctx.fillStyle = '#c9a227';
+  ctx.beginPath();
+  ctx.arc(pelota.x, pelota.y, pelota.r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function bucle() {
+  actualizar();
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+
+// --- Controles ---
+var teclas = {};
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === ' ') { sacar(); ev.preventDefault(); return; }
+  teclas[ev.key] = true;
+});
+document.addEventListener('keyup', function (ev) { teclas[ev.key] = false; });
+
+function moverConTeclas() {
+  var paso = 7;
+  if (teclas['ArrowUp'] || teclas['w'] || teclas['W']) { jugador.y -= paso; }
+  if (teclas['ArrowDown'] || teclas['s'] || teclas['S']) { jugador.y += paso; }
+  jugador.y = Math.max(0, Math.min(H - ALTO_PALETA, jugador.y));
+}
+setInterval(moverConTeclas, 16);
+
+function posicionEnCancha(clientY) {
+  var rect = lienzo.getBoundingClientRect();
+  return (clientY - rect.top) * (H / rect.height);
+}
+lienzo.addEventListener('pointermove', function (ev) {
+  jugador.y = Math.max(0, Math.min(H - ALTO_PALETA, posicionEnCancha(ev.clientY) - ALTO_PALETA / 2));
+});
+lienzo.addEventListener('pointerdown', function (ev) {
+  jugador.y = Math.max(0, Math.min(H - ALTO_PALETA, posicionEnCancha(ev.clientY) - ALTO_PALETA / 2));
+  sacar();
+});
+
+prepararSaque();
+requestAnimationFrame(bucle);
+
+// Ganchos de verificación
+window.__pon = {
+  get pelota() { return pelota; },
+  get jugador() { return jugador; },
+  get rival() { return rival; },
+  get enJuego() { return enJuego; },
+  sacar: sacar
+};
+</script>
+</body>
+</html>
